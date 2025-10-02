@@ -1,0 +1,151 @@
+Ok, anh sẽ viết file **README.md** cho dự án điều khiển 2 LED bằng 1 nút nhấn theo yêu cầu của đề. Em chỉ cần copy nội dung này vào file `README.md` trong thư mục dự án, sau đó `git add . && git commit -m "Thêm README" && git push` để đẩy lên GitHub.
+
+---
+
+# 📘 README.md
+
+## 1. Giới thiệu
+
+Dự án này được thực hiện trên **ESP32 NodeMCU-32S** với mục tiêu điều khiển **2 LED** thông qua **một nút nhấn duy nhất**, sử dụng thư viện [OneButton](https://github.com/mathertel/OneButton).
+Người dùng có thể bật/tắt LED, chuyển đổi LED đang được điều khiển và cho LED nhấp nháy chỉ bằng một nút bấm duy nhất.
+
+---
+
+## 2. Phần cứng
+
+* **ESP32 NodeMCU-32S (30 chân)**
+* **1 LED tích hợp sẵn (built-in LED, thường ở chân GPIO2)**
+* **1 LED ngoài**, nối vào **GPIO25** (có thể đổi sang chân khác)
+* **1 nút nhấn**, nối vào **GPIO18** và dùng `INPUT_PULLUP`
+
+Sơ đồ nguyên lý (logic):
+
+* Nút nhấn: GPIO18 → GND
+* LED1 (built-in): GPIO2
+* LED2 (ngoài): GPIO25
+
+---
+
+## 3. Phần mềm
+
+* **Công cụ phát triển**: PlatformIO + VSCode
+* **Ngôn ngữ**: C++ (Arduino framework)
+* **Thư viện sử dụng**:
+
+  ```ini
+  lib_deps = mathertel/OneButton
+  ```
+
+### Chức năng chính:
+
+* **Single click**: Bật/tắt LED đang được chọn.
+* **Double click**: Chuyển chế độ điều khiển giữa **LED1** và **LED2**.
+* **Long press (>1s)**: Làm LED đang điều khiển nhấp nháy với chu kỳ **200ms**.
+
+---
+
+## 4. Cấu hình `platformio.ini`
+
+```ini
+[env:nodemcu-32s]
+platform = espressif32
+board = nodemcu-32s
+framework = arduino
+
+build_flags = 
+    -D LED1_PIN=2
+    -D LED2_PIN=25
+    -D BUTTON_PIN=18
+
+lib_deps = 
+    mathertel/OneButton
+
+monitor_speed = 115200
+upload_speed = 921600
+```
+
+---
+
+## 5. Code chính (`src/main.cpp`)
+
+```cpp
+#include <Arduino.h>
+#include <OneButton.h>
+
+OneButton button(BUTTON_PIN, true);
+
+int currentLED = LED1_PIN;  
+bool ledState = false;  
+bool blinking = false;  
+unsigned long lastToggle = 0;
+
+void toggleLED() {
+  ledState = !ledState;
+  digitalWrite(currentLED, ledState ? HIGH : LOW);
+  blinking = false; 
+}
+
+void switchLED() {
+  blinking = false; 
+  digitalWrite(currentLED, LOW);  
+  currentLED = (currentLED == LED1_PIN) ? LED2_PIN : LED1_PIN;
+  ledState = false;
+}
+
+void startBlink() {
+  blinking = true;
+}
+
+void setup() {
+  pinMode(LED1_PIN, OUTPUT);
+  pinMode(LED2_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+
+  button.attachClick(toggleLED);
+  button.attachDoubleClick(switchLED);
+  button.attachLongPressStart(startBlink);
+
+  Serial.begin(115200);
+  Serial.println("System ready.");
+}
+
+void loop() {
+  button.tick();
+
+  if (blinking) {
+    unsigned long now = millis();
+    if (now - lastToggle > 200) {
+      ledState = !ledState;
+      digitalWrite(currentLED, ledState ? HIGH : LOW);
+      lastToggle = now;
+    }
+  }
+}
+```
+
+---
+
+## 6. Các bước thực hiện
+
+* Tạo dự án mới trên PlatformIO.
+* Sửa file `platformio.ini` để thêm cấu hình chân và thư viện.
+* Viết code chính trong `src/main.cpp`.
+* Test chương trình trên ESP32 bằng cách nạp firmware.
+* Viết file `README.md` mô tả dự án.
+* Khởi tạo Git repo (`git init`), commit code và push lên GitHub.
+
+---
+
+## 7. Repo GitHub
+
+👉 Link repo: [https://github.com/khanhhoa2905/control_led](https://github.com/khanhhoa2905/control_led)
+
+---
+
+## 8. Điểm chính đã làm
+
+* Thiết kế phần cứng: ESP32 + 2 LED + 1 nút nhấn.
+* Cấu hình PlatformIO (chỉnh `platformio.ini`).
+* Lập trình điều khiển LED bằng thư viện OneButton với 3 chế độ click.
+* Viết README.md mô tả dự án.
+* Tạo repo Git, commit và push code lên GitHub (public).
